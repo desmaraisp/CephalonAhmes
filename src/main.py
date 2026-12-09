@@ -1,3 +1,5 @@
+from datetime import timedelta
+import datetime
 from typing import Optional
 from src import (
         ConfigurationHandler as cfg,
@@ -46,7 +48,21 @@ def _main(AWS_Request_ID: Optional[str] = None) -> None:
         
         post_history_for_current_source_rss_feed = next((i for i in post_history.forum_sources if i.rss_source_url == XMLUrl), None)
         
-        if post_history_for_current_source_rss_feed and len([i for i in post_history_for_current_source_rss_feed.submissions_list if i.title == submission_model.title or i.guid==submission_model.guid]) > 0:
+        submission_already_processed = (
+            post_history_for_current_source_rss_feed
+            and any(
+                i.title == submission_model.title or i.guid == submission_model.guid
+                for i in post_history_for_current_source_rss_feed.submissions_list
+            )
+        )
+
+        submission_too_old = (
+            datetime.datetime.now(datetime.timezone.utc)
+            - timedelta(minutes=30)
+            >= submission_model.pub_date
+        )
+
+        if submission_already_processed or submission_too_old:
             continue
         
         if not StringManipulations.get_title_validity(
